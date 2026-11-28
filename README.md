@@ -14,6 +14,7 @@ własną watchlistę, śledzić postępy oglądania i korzystać z rekomendacji 
 [Zmienne środowiskowe](#zmienne-środowiskowe) ·
 [Import bazy i dane demonstracyjne](#import-bazy-i-dane-demonstracyjne) ·
 [Testy](#testy) ·
+[Raport WCAG](#raport-wcag) ·
 [Security Bingo](#security-bingo) ·
 [Zadanie CRON i wysyłka e-mail](#zadanie-cron-i-wysyłka-e-mail) ·
 [Deploy](#deploy) ·
@@ -992,6 +993,67 @@ node --test tests/auth-http.test.cjs
 Jeśli Windows przerwie test komunikatem `EPERM` lub „Access is denied” przy
 uruchamianiu `docker`, uruchom polecenie ponownie: to chwilowa blokada
 uruchamiania programów przez system, a nie błąd aplikacji.
+
+## Raport WCAG
+
+Audyt dostępności wykonano 28.11.2026 narzędziem Lighthouse 12.8.2
+(kategoria *Accessibility*, reguły axe-core) w Chrome 158, na lokalnym
+środowisku Docker z danymi demonstracyjnymi i pełnym katalogiem. Każdą
+stronę sprawdzono w dwóch trybach: telefon (emulacja Moto G Power, 412 px)
+i komputer (1350 px).
+
+| Strona | Adres | Konto | Telefon | Komputer |
+| --- | --- | --- | --- | --- |
+| Strona startowa | `/` | gość | 100 | 100 |
+| Logowanie | `/login` | gość | 100 | 100 |
+| Katalog anime | `/anime` | `user` | 100 | 100 |
+| Szczegóły anime | `/anime/2` | `user` | 100 | 100 |
+| Watchlista | `/watchlist` | `user` | 100 | 100 |
+| Panel administratora | `/admin` | `admin` | 100 | 100 |
+
+Żaden automatyczny audyt nie zakończył się niepowodzeniem. Pełne raporty
+HTML są w [docs/wcag/reports](docs/wcag/reports) (pobierz plik i otwórz go
+w przeglądarce). Podsumowanie raportu katalogu:
+
+| Telefon | Komputer |
+| --- | --- |
+| <img src="docs/wcag/lighthouse-mobile-katalog.png" alt="Raport Lighthouse katalogu na telefonie: dostępność 100" width="380"> | <img src="docs/wcag/lighthouse-desktop-katalog.png" alt="Raport Lighthouse katalogu na komputerze: dostępność 100" width="380"> |
+
+### Znalezione i naprawione problemy
+
+Pierwszy przebieg również dał wynik 100, ale w szczegółach raportu był
+niezaliczony audyt *label-content-name-mismatch*. Lighthouse traktuje go
+jako eksperymentalny i nie wlicza do wyniku, a odpowiada kryterium WCAG 2.5.3
+„Etykieta w nazwie” (poziom A): nazwa elementu dla technologii asystujących
+musi zawierać jego widoczny tekst, inaczej np. sterowanie głosem
+(„kliknij Auto”) nie trafia w element. Poprawiono wszystkie przypadki:
+
+| Element | Przed | Po |
+| --- | --- | --- |
+| Przycisk motywu „Auto” | nazwa „Motyw systemowy” | „Auto: motyw systemowy” |
+| Linki „Wiadomości” i „Powiadomienia” z licznikiem | „Wiadomości. Nieprzeczytane: 2” przy widocznym „Wiadomości 2” | „Wiadomości: 2 (nieprzeczytane)”, także po odświeżeniu licznika w tle |
+| Przycisk „Usuń z listy” na watchliście | nazwa „Usuń z watchlisty: Naruto” | „Usuń z listy: Naruto” |
+| Okładka na karcie anime i w kolekcjach | drugi link do tej samej strony co tytuł, z nazwą bez widocznej plakietki typu („TV”) | okładka nadal działa po kliknięciu myszą, ale nie jest osobnym przystankiem klawiatury ani czytnika ekranu; kartę otwiera link w tytule |
+
+Nowe nazwy przetłumaczono na wszystkie sześć języków interfejsu
+([translations](translations)). Zmienione pliki:
+[anime-card.html.php](public/views/partials/anime-card.html.php),
+[collections.html.php](public/views/collections.html.php) i
+[notifications.js](public/js/notifications.js). Ostatnia poprawka usuwa też
+jeden zbędny przystanek klawisza Tab z każdej karty anime (20 na stronie
+katalogu).
+
+### Ograniczenia i powtórzenie audytu
+
+Automatyczny audyt obejmuje tylko część kryteriów WCAG. Lighthouse wskazuje
+10 punktów do ręcznego sprawdzenia (m.in. obsługa klawiaturą, kolejność
+fokusu, brak pułapek fokusu i punkty orientacyjne strony); nie są one
+objęte wynikiem powyżej.
+
+Aby powtórzyć audyt: otwórz stronę w Chrome (dla stron wymagających konta
+najpierw się zaloguj), naciśnij F12, wybierz zakładkę **Lighthouse**,
+zaznacz tylko **Accessibility**, wybierz **Mobile** lub **Desktop** i kliknij
+**Analyze page load**.
 
 ## Security Bingo
 
