@@ -7,6 +7,7 @@ własną watchlistę, śledzić postępy oglądania i korzystać z rekomendacji 
 [Autorzy](#autorzy-i-zakres-odpowiedzialności) ·
 [Opis i funkcje](#opis-problemu-i-główne-funkcje) ·
 [Architektura](#architektura) ·
+[ERD](#diagram-erd-bazy-danych) ·
 [Uruchomienie przez Docker](#uruchomienie-przez-docker) ·
 [Zmienne środowiskowe](#zmienne-środowiskowe) ·
 [Import bazy i dane demonstracyjne](#import-bazy-i-dane-demonstracyjne) ·
@@ -164,6 +165,362 @@ w kontrolerach.
    transakcję żądania i odpowiada przekierowaniem 303 na stronę anime (inne
    odpowiedzi zatwierdza [index.php](public/index.php#L224)). Kolejne żądanie
    `GET` wyświetla nową średnią społeczności.
+
+## Diagram ERD bazy danych
+
+Diagram wygenerowano z rzeczywistego schematu bazy utworzonej przez migracje
+z katalogu `database/`: 34 tabele i 53 klucze obce wraz z ich akcją
+`ON DELETE`. Pokazuje klucze główne (PK), obce (FK) i unikalne (UK); przy
+tabelach `users` i `anime` tylko najważniejsze kolumny. Pełny schemat zawiera
+[database/export/anivibe.sql](database/export/anivibe.sql).
+
+```mermaid
+erDiagram
+    anime ||--o{ anime_collection_items : "anime_id CASCADE"
+    anime ||--o{ anime_comments : "anime_id CASCADE"
+    anime ||--o{ anime_external_ids : "anime_id CASCADE"
+    anime ||--o{ anime_genres : "anime_id CASCADE"
+    anime ||--o{ user_anime_experience : "anime_id CASCADE"
+    anime ||--o{ user_anime_ratings : "anime_id CASCADE"
+    anime ||--o{ user_showcase_anime : "anime_id CASCADE"
+    anime ||--o{ user_watchlist : "anime_id NO ACTION"
+    anime_clue_attempts ||--o{ anime_clue_answers : "user_id, game_id CASCADE"
+    anime_collections ||--o{ anime_collection_items : "collection_id CASCADE"
+    anime_comments |o--o{ anime_comments : "parent_id CASCADE"
+    anime_comments ||--o{ comment_reactions : "comment_id CASCADE"
+    anime_comments ||--o| comment_reply_notifications : "reply_id CASCADE"
+    anime_comments |o--o{ moderation_actions : "comment_id SET NULL"
+    community_reports |o--o{ moderation_actions : "report_id SET NULL"
+    daily_anime_clues ||--o{ anime_clue_attempts : "game_id NO ACTION"
+    daily_quizzes ||--o{ quiz_attempts : "quiz_id NO ACTION"
+    genres ||--o{ anime_genres : "genre_id CASCADE"
+    moderation_actions ||--o| moderation_notices : "action_id NO ACTION"
+    private_conversations ||--o{ private_message_reads : "conversation_id CASCADE"
+    private_conversations ||--o{ private_messages : "conversation_id CASCADE"
+    user_achievements ||--o{ user_showcase_badges : "user_id, achievement_code CASCADE"
+    user_bans |o--o{ moderation_actions : "ban_id SET NULL"
+    users |o--o{ admin_actions : "actor_id SET NULL"
+    users |o--o{ admin_actions : "target_id SET NULL"
+    users ||--o{ anime_clue_attempts : "user_id CASCADE"
+    users ||--o{ anime_collections : "user_id CASCADE"
+    users ||--o{ anime_comments : "user_id CASCADE"
+    users ||--o{ comment_reactions : "user_id CASCADE"
+    users ||--o{ comment_reply_notifications : "user_id CASCADE"
+    users ||--o{ community_activity : "user_id CASCADE"
+    users ||--o{ community_reports : "reporter_id CASCADE"
+    users |o--o{ community_reports : "reported_user_id SET NULL"
+    users |o--o{ community_reports : "resolved_by SET NULL"
+    users |o--o{ moderation_actions : "moderator_id SET NULL"
+    users |o--o{ moderation_actions : "user_id SET NULL"
+    users ||--o{ moderation_notices : "user_id CASCADE"
+    users ||--o{ private_conversations : "first_user_id CASCADE"
+    users ||--o{ private_conversations : "second_user_id CASCADE"
+    users ||--o{ private_message_reads : "user_id CASCADE"
+    users ||--o{ private_messages : "sender_id CASCADE"
+    users ||--o{ quiz_attempts : "user_id CASCADE"
+    users ||--o{ user_achievements : "user_id CASCADE"
+    users ||--o{ user_anime_experience : "user_id CASCADE"
+    users ||--o{ user_anime_ratings : "user_id CASCADE"
+    users ||--o{ user_bans : "user_id CASCADE"
+    users |o--o{ user_bans : "moderator_id SET NULL"
+    users |o--o{ user_bans : "revoked_by SET NULL"
+    users ||--o{ user_blocks : "blocker_id CASCADE"
+    users ||--o{ user_blocks : "blocked_id CASCADE"
+    users ||--o| user_email_changes : "user_id CASCADE"
+    users ||--o{ user_showcase_anime : "user_id CASCADE"
+    users ||--o{ user_watchlist : "user_id CASCADE"
+    admin_actions {
+        bigint id PK
+        bigint actor_id FK
+        varchar actor_name
+        bigint target_id FK
+        varchar target_name
+        varchar action
+        jsonb details
+        timestamptz created_at
+    }
+    anime {
+        bigint id PK
+        integer mal_id UK
+        varchar title
+        text cover_url
+        integer episodes
+        numeric score
+        smallint release_year
+        varchar media_type
+    }
+    anime_clue_answers {
+        bigint user_id PK, FK
+        bigint game_id PK, FK
+        smallint round_index PK
+        text answer
+        boolean correct
+        smallint points
+        smallint hints_used
+        boolean skipped
+        timestamptz answered_at
+    }
+    anime_clue_attempts {
+        bigint user_id PK, FK
+        bigint game_id PK, FK
+        smallint round_index
+        smallint hints_used
+        smallint score
+        smallint correct_count
+        timestamptz completed_at
+        jsonb wrong_answers
+    }
+    anime_collection_items {
+        bigint collection_id PK, FK
+        bigint anime_id PK, FK
+        timestamptz added_at
+    }
+    anime_collections {
+        bigint id PK
+        bigint user_id FK
+        varchar name
+        varchar description
+        boolean is_default
+        timestamptz created_at
+    }
+    anime_comments {
+        bigint id PK
+        bigint anime_id FK
+        bigint user_id FK
+        text body
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz moderated_at
+        bigint parent_id FK
+        timestamptz deleted_at
+    }
+    anime_external_ids {
+        varchar provider PK
+        varchar external_id PK
+        bigint anime_id FK
+    }
+    anime_genres {
+        bigint anime_id PK, FK
+        integer genre_id PK, FK
+    }
+    comment_reactions {
+        bigint user_id PK, FK
+        bigint comment_id PK, FK
+        smallint value
+        timestamptz updated_at
+    }
+    comment_reply_notifications {
+        bigint id PK
+        bigint user_id FK
+        bigint reply_id FK, UK
+        timestamptz created_at
+        timestamptz read_at
+    }
+    community_activity {
+        bigint id PK
+        bigint user_id FK
+        varchar action
+        char content_hash
+        timestamptz created_at
+    }
+    community_reports {
+        bigint id PK
+        bigint reporter_id FK
+        bigint reported_user_id FK
+        varchar target_type
+        bigint target_id
+        text snapshot
+        text reason
+        varchar status
+        timestamptz created_at
+        bigint resolved_by FK
+        timestamptz resolved_at
+    }
+    daily_anime_clues {
+        bigint id PK
+        date game_date UK
+        jsonb entries
+        timestamptz created_at
+    }
+    daily_quizzes {
+        bigint id PK
+        date quiz_date UK
+        jsonb questions
+        timestamptz created_at
+    }
+    genres {
+        integer id PK
+        integer source_id UK
+        varchar name
+    }
+    login_attempts {
+        bigint id PK
+        char email_hash
+        char ip_hash
+        timestamptz attempted_at
+    }
+    moderation_actions {
+        bigint id PK
+        bigint moderator_id FK
+        varchar moderator_name
+        bigint user_id FK
+        varchar user_name
+        varchar action_type
+        bigint comment_id FK
+        bigint report_id FK
+        bigint ban_id FK
+        text anime_title
+        text reason
+        timestamptz ends_at
+        varchar request_key
+        timestamptz created_at
+    }
+    moderation_notices {
+        bigint id PK
+        bigint user_id FK
+        bigint action_id FK, UK
+        timestamptz created_at
+        timestamptz read_at
+    }
+    private_conversations {
+        bigint id PK
+        bigint first_user_id FK
+        bigint second_user_id FK
+        timestamptz created_at
+    }
+    private_message_reads {
+        bigint user_id PK, FK
+        bigint conversation_id PK, FK
+        bigint last_read_message_id
+    }
+    private_messages {
+        bigint id PK
+        bigint conversation_id FK
+        bigint sender_id FK
+        text body
+        timestamptz created_at
+        timestamptz moderated_at
+    }
+    projects {
+        bigint id PK
+        varchar title
+        text description
+        varchar status
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    quiz_attempts {
+        bigint user_id PK, FK
+        bigint quiz_id PK, FK
+        smallint score
+        jsonb answers
+        timestamptz completed_at
+    }
+    user_achievements {
+        bigint user_id PK, FK
+        varchar achievement_code PK
+        timestamptz unlocked_at
+    }
+    user_anime_experience {
+        bigint user_id PK, FK
+        bigint anime_id PK, FK
+        integer watched
+        boolean completed
+        timestamptz updated_at
+    }
+    user_anime_ratings {
+        bigint user_id PK, FK
+        bigint anime_id PK, FK
+        smallint rating
+        timestamptz updated_at
+    }
+    user_bans {
+        bigint id PK
+        bigint user_id FK
+        bigint moderator_id FK
+        text reason
+        timestamptz starts_at
+        timestamptz ends_at
+        timestamptz revoked_at
+        bigint revoked_by FK
+        text revoke_reason
+    }
+    user_blocks {
+        bigint blocker_id PK, FK
+        bigint blocked_id PK, FK
+        timestamptz created_at
+    }
+    user_email_changes {
+        bigint user_id PK, FK
+        varchar new_email
+        char token_hash
+        varchar password_hash
+        timestamptz requested_at
+        timestamptz expires_at
+    }
+    user_showcase_anime {
+        bigint user_id PK, FK
+        smallint position PK
+        bigint anime_id FK
+    }
+    user_showcase_badges {
+        bigint user_id PK, FK
+        smallint position PK
+        varchar achievement_code FK
+    }
+    user_watchlist {
+        bigint user_id PK, FK
+        integer anime_id PK, FK
+        varchar status
+        integer watched
+    }
+    users {
+        bigint id PK
+        varchar name
+        varchar email UK
+        varchar password_hash
+        timestamp created_at
+        boolean is_moderator
+        varchar language
+        boolean is_admin
+        varchar avatar_path
+    }
+```
+
+### Akcje na referencjach
+
+| Zachowanie | Gdzie | Uzasadnienie |
+| --- | --- | --- |
+| `CASCADE` | Dane należące do konta lub anime: watchlista, oceny, EXP, komentarze, reakcje, kolekcje, rozmowy, wiadomości, blokady, osiągnięcia, gablotka, próby quizu | Usunięcie właściciela usuwa jego dane, więc nie zostają rekordy bez właściciela. |
+| `SET NULL` | Historia: `moderation_actions`, `community_reports.reported_user_id` i `resolved_by`, `user_bans.moderator_id` i `revoked_by`, `admin_actions` | Decyzje moderacji i administracji zostają jako ślad audytowy po usunięciu konta; `admin_actions` zapisuje też nazwy wykonawcy i celu jako migawkę. |
+| `NO ACTION` | `daily_quizzes` → `quiz_attempts`, `daily_anime_clues` → `anime_clue_attempts`, `moderation_actions` → `moderation_notices`, `anime` → `user_watchlist` | Nie da się usunąć gry dnia z wynikami, decyzji z wysłanym powiadomieniem ani anime z czyjejś watchlisty: aplikacja nigdy tego nie robi, a baza chroni przed przypadkiem. |
+
+Klucze złożone pilnują reguł, których nie wyrazi pojedyncza kolumna:
+odpowiedź `anime_comments (parent_id, anime_id)` musi dotyczyć tego samego
+anime co komentarz główny, a odznaka w gablotce
+`user_showcase_badges (user_id, achievement_code)` musi być zdobyta przez to
+samo konto.
+
+### Wyzwalacze, funkcje i transakcje
+
+- Wyzwalacz `anime_comments_parent_guard` z funkcją
+  `enforce_anime_comment_parent()` ([migracja 16](database/16-comment-replies.sql))
+  pozwala odpowiadać tylko na aktywny komentarz główny tego samego anime.
+  Na danych demo zobaczysz to tak (próba odpowiedzi na odpowiedź kończy się
+  błędem „Replies require an active top-level comment”):
+
+  ```cmd
+  docker compose exec db sh -c "psql -U $POSTGRES_USER -d $POSTGRES_DB -c \"INSERT INTO anime_comments (anime_id, user_id, parent_id, body) SELECT anime_id, user_id, id, 'test' FROM anime_comments WHERE parent_id IS NOT NULL LIMIT 1\""
+  ```
+
+- Funkcja `anime_search_text()` ([migracja 7](database/07-anime-catalog-search.sql))
+  buduje kolumnę wyszukiwania z tytułu i nazw alternatywnych.
+- Transakcje: każde zalogowane żądanie działa w jednej transakcji
+  ([AccountAccessGuard](src/Service/AccountAccessGuard.php)), a operacje
+  wieloetapowe w repozytoriach korzystają z
+  [Transaction::run](src/repositories/Transaction.php) (np. zmiana roli razem
+  z wpisem historii, rozpoczęcie rozmowy z pierwszą wiadomością). Blokady
+  doradcze PostgreSQL szeregują bany, import katalogu i zadanie czyszczące.
 
 ## Uruchomienie przez Docker
 
