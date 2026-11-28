@@ -1,6 +1,7 @@
 <article class="anime-card" data-anime-id="<?= $escape($animeId) ?>" data-title="<?= $escape($anime['title']) ?>" data-score="<?= $escape($anime['score'] ?? '') ?>" data-episodes="<?= $escape($anime['episodes'] ?? '') ?>" data-year="<?= $escape($anime['year'] ?? '') ?>">
-    <a class="anime-cover anime-card-cover" href="/anime/<?= $escape($animeId) ?>" aria-label="<?= $escape($t('view.catalog.details_label', ['title' => $anime['title']])) ?>">
-        <span class="anime-cover-placeholder" aria-hidden="true"><span>✦</span><span><?= $escape($t('view.catalog.no_cover')) ?></span></span>
+    <?php /* The title link below is the card's one link for keyboards and screen readers; the cover only repeats it for the mouse. */ ?>
+    <a class="anime-cover anime-card-cover" href="/anime/<?= $escape($animeId) ?>" tabindex="-1" aria-hidden="true">
+        <span class="anime-cover-placeholder"><span>✦</span><span><?= $escape($t('view.catalog.no_cover')) ?></span></span>
         <?php if (!empty($anime['coverUrl'])): ?>
             <img data-anime-cover src="<?= $escape($anime['coverUrl']) ?>" alt="" width="300" height="450" loading="lazy" decoding="async" referrerpolicy="no-referrer">
         <?php endif; ?>
