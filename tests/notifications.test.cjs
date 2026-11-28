@@ -134,7 +134,7 @@ test('a successful read updates only its conversation while preserving unread me
     await page.settle();
     assert.equal(page.form.hidden, true);
     assert.deepEqual(page.badges.map(badge => badge.textContent), ['7', '7']);
-    assert.equal(page.links[0].attributes.get('aria-label'), 'Wiadomości. Nieprzeczytane: 7');
+    assert.equal(page.links[0].attributes.get('aria-label'), 'Wiadomości: 7 (nieprzeczytane)');
     assert.equal(page.conversations.get('17')[0].hidden, true);
     assert.equal(page.conversations.get('99')[0].hidden, false);
     assert.equal(page.conversations.get('99')[0].textContent, '4');
@@ -231,7 +231,7 @@ test('reply counters update independently while a read acknowledges only a priva
     assert.equal(page.badges[0].hidden, true);
     assert.equal(page.replyBadges[0].hidden, false);
     assert.equal(page.replyBadges[0].textContent, '4');
-    assert.equal(page.replyLinks[0].attributes.get('aria-label'), 'Powiadomienia. Nieprzeczytane: 4');
+    assert.equal(page.replyLinks[0].attributes.get('aria-label'), 'Powiadomienia: 4 (nieprzeczytane)');
     assert.deepEqual(page.calls.map(call => call.url), ['http://anivibe.test/messages/17/read', '/notifications']);
 });
 
