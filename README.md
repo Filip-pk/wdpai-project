@@ -3,7 +3,42 @@
 AniVibe to aplikacja dla fanów anime: pozwala odkrywać tytuły, prowadzić
 własną watchlistę, śledzić postępy oglądania i korzystać z rekomendacji AI.
 
-## Funkcjonalności
+**Spis treści:**
+[Autorzy](#autorzy-i-zakres-odpowiedzialności) ·
+[Opis i funkcje](#opis-problemu-i-główne-funkcje) ·
+[Uruchomienie przez Docker](#uruchomienie-przez-docker) ·
+[Zmienne środowiskowe](#zmienne-środowiskowe) ·
+[Import bazy i dane demonstracyjne](#import-bazy-i-dane-demonstracyjne) ·
+[Testy](#testy) ·
+[Zadanie CRON i wysyłka e-mail](#zadanie-cron-i-wysyłka-e-mail) ·
+[Deploy](#deploy) ·
+[Więcej informacji](#więcej-informacji)
+
+## Autorzy i zakres odpowiedzialności
+
+| Autor | Zakres |
+| --- | --- |
+| Filip Turczak | Pomysł i temat, wymagania i decyzje projektowe, kierowanie pracą asystentów AI, przegląd i akceptacja zmian, testowanie aplikacji, prezentacja. |
+| Claude (Anthropic), ChatGPT (OpenAI), Gemini (Google) | Asystenci AI użyci w metodzie *vibe coding*: generowanie i poprawianie kodu, testów i dokumentacji według poleceń autora. |
+
+Projekt powstał metodą *vibe coding*: autor opisywał oczekiwane działanie,
+sprawdzał wynik w aplikacji i testach oraz decydował o każdej zmianie
+przyjętej do repozytorium.
+
+## Opis problemu i główne funkcje
+
+Fani anime oglądają dziesiątki serii z różnych źródeł i łatwo tracą
+orientację: co już widzieli, na którym odcinku skończyli i co obejrzeć dalej.
+AniVibe łączy w jednym miejscu katalog tytułów, własną listę z postępem
+oglądania, oceny, rekomendacje oraz społeczność, w której można dyskutować
+i wymieniać się poleceniami.
+
+**Główny proces:** rejestracja lub logowanie → wyszukanie anime w katalogu →
+dodanie do watchlisty i zapis obejrzanych odcinków (punkty EXP i poziomy) →
+własna ocena, kolekcje i komentarze → rekomendacje na pulpicie i w czacie
+katalogowym → rozmowy i moderacja społeczności.
+
+### Funkcjonalności
 
 - Katalog anime ze szczegółami, opisami, okładkami, gatunkami i ocenami źródłowymi.
 - Wyszukiwanie po tytule i nazwach alternatywnych, gatunku, formacie oraz
@@ -47,23 +82,26 @@ własną watchlistę, śledzić postępy oglądania i korzystać z rekomendacji 
   oraz paginacją. Ranking użytkowników i EXP pozostaje osobną funkcją.
 - Poziomy i EXP: 5 punktów za odcinek oraz 100 za ukończony tytuł;
   rosnące progi poziomów i aktualny ranking TOP 100 użytkowników.
-- Jasny, ciemny i systemowy motyw oraz układ dostosowany do telefonu i komputera.
+- Quiz dnia i gra „Rozpoznaj anime” z rankingami oraz osiągnięcia z odznakami.
+- Jasny, ciemny i systemowy motyw, sześć języków interfejsu oraz układ
+  dostosowany do telefonu i komputera.
 - Wiadomość powitalna po rejestracji, przechwytywana lokalnie przez Mailpit.
 - Panel administratora: diagnostyka usług, ostatnie błędy, zarządzanie
-  rolą moderatora, podgląd braków katalogu i historia operacji.
+  rolą moderatora, zgłoszenia prywatnych wiadomości, podgląd braków katalogu
+  i historia operacji.
 - Zadanie cykliczne (cron) co godzinę usuwa przeterminowane dane bezpieczeństwa
   i nieużywane pliki zdjęć, zapisując wynik w logu.
 
 Watchlistę MyAnimeList można zaimportować ręcznie z pliku. Katalog korzysta
 z importowanych ocen.
 
-## Technologie
+### Technologie
 
 PHP 8.3, Composer, PostgreSQL 16, HTML, CSS, JavaScript, Nginx, Docker Compose i Ollama.
-Node.js służy do pobrania danych katalogu. pgAdmin i Mailpit ułatwiają lokalną
-pracę z bazą i pocztą.
+Node.js służy do pobrania danych katalogu i uruchamiania testów. pgAdmin
+i Mailpit ułatwiają lokalną pracę z bazą i pocztą.
 
-## Uruchomienie od zera — Windows
+## Uruchomienie przez Docker
 
 Poniższe polecenia wykonuj w **Windows CMD (Wiersz polecenia)**, w katalogu
 projektu. Instrukcja dotyczy nowej instalacji na lokalnym komputerze.
@@ -74,7 +112,7 @@ projektu. Instrukcja dotyczy nowej instalacji na lokalnym komputerze.
    i skonfiguruj kontenery Linux z WSL 2 zgodnie z instrukcją instalatora.
    Uruchom Docker Desktop i zaczekaj na gotowość silnika.
 2. Zainstaluj [Node.js w wersji LTS](https://nodejs.org/en/download).
-   Jest potrzebny do pobrania pełnego katalogu anime.
+   Jest potrzebny do pobrania pełnego katalogu anime i do testów.
 3. Po instalacji otwórz nowe okno CMD i sprawdź:
 
 ```cmd
@@ -113,20 +151,10 @@ notepad .env
 Zmień `POSTGRES_PASSWORD` i `PGADMIN_DEFAULT_PASSWORD` na własne hasła,
 a `PGADMIN_DEFAULT_EMAIL` na adres do logowania do pgAdmin. Zapisz plik
 pod nazwą `.env`, bez końcówki `.txt`. Pozostałe wartości możesz pozostawić
-zgodne z szablonem.
+zgodne z szablonem; opisuje je sekcja [Zmienne środowiskowe](#zmienne-środowiskowe).
 
 Hasła te dotyczą lokalnej bazy i pgAdmin, a nie kont w AniVibe.
 Plik `.env` jest ignorowany przez Git i nie trafia do obrazów Dockera.
-
-| Zmienna | Domyślnie | Znaczenie |
-| --- | --- | --- |
-| `APP_PORT`, `APP_HTTPS_PORT` | `8080`, `8443` | Porty aplikacji na komputerze; HTTP przekierowuje na HTTPS. |
-| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | — | Baza i jej konto; PHP łączy się z usługą `db` po nazwie. |
-| `POSTGRES_PORT` | `5433` | Port bazy na komputerze (np. dla pgAdmin zainstalowanego w Windows). |
-| `PGADMIN_DEFAULT_EMAIL`, `PGADMIN_DEFAULT_PASSWORD`, `PGADMIN_PORT`, `PGADMIN_CONTAINER_NAME` | `5050` | Logowanie i port pgAdmin. |
-| `MAILPIT_PORT` | `8025` | Panel Mailpit. |
-| `MAIL_HOST`, `MAIL_PORT`, `MAIL_FROM`, `MAIL_FROM_NAME` | `mailpit`, `1025` | Serwer SMTP i nadawca wiadomości aplikacji. |
-| `OLLAMA_URL`, `OLLAMA_CHAT_MODEL` | `http://ollama:11434`, `qwen3:4b` | Usługa i model czatu `/chat`. |
 
 ### 4. Zbuduj i uruchom usługi
 
@@ -144,6 +172,19 @@ uruchamia [zadanie czyszczące](docs/maintenance.md). Polecenie uruchamia też
 Ollamę; samą aplikację bez czatu AI uruchomisz poleceniem
 `docker compose up -d --build db php server mailpit cron`.
 
+| Usługa | Rola | Porty na komputerze |
+| --- | --- | --- |
+| `server` | Nginx: HTTPS, pliki statyczne, przekazanie PHP do `php:9000` | `8080` (przekierowanie), `8443` |
+| `php` | PHP-FPM z aplikacją | — |
+| `cron` | Zadanie czyszczące co godzinę | — |
+| `db` | PostgreSQL 16, dane w wolumenie `pg-data` | `5433` |
+| `mailpit` | Przechwytywanie poczty | `8025` |
+| `ollama` | Model językowy czatu katalogowego | `127.0.0.1:11434` |
+| `pgadmin-wdpai` | Podgląd bazy | `5050` |
+
+Kontenery komunikują się w sieci `pg-network` po nazwach usług (np. PHP łączy
+się z bazą pod adresem `db:5432`).
+
 Przy pierwszym starcie pustej bazy PostgreSQL automatycznie wykonuje skrypty
 z katalogu `database/`: tworzy schemat, zapisuje **6 początkowych anime**
 i [konta demonstracyjne](#konta-demonstracyjne) z przykładową aktywnością.
@@ -152,37 +193,7 @@ Nie trzeba ręcznie wykonywać migracji na nowej bazie.
 Ollamę uruchom zgodnie z [instrukcją czatu katalogowego](docs/catalog-chat.md),
 jeśli chcesz korzystać z rekomendacji na stronie `/chat`.
 
-### 5. Zaimportuj pełny katalog anime
-
-**Po samym uruchomieniu aplikacji dostępnych jest tylko 6 anime.
-Pełny katalog, około 38 tysięcy pozycji, wymaga poniższego importu.**
-
-```cmd
-node scripts/download-anime.cjs --all
-docker compose exec php php scripts/import-anime.php --all
-```
-
-Pierwsze polecenie pobiera Anime Offline Database i dodatkowe metadane
-z Hugging Face. Samodzielnie tworzy `storage/imports/anime-full`, pliki
-źródłowe i `manifest.json`. Poczekaj na komunikat o zapisaniu manifestu,
-a następnie wykonaj drugie polecenie, które zapisuje katalog w PostgreSQL.
-
-Po imporcie zobaczysz komunikat z liczbą dodanych i zaktualizowanych anime
-oraz łączną liczbą pozycji. Sprawdzony zestaw danych dawał **38 379 anime**;
-liczba zależy od aktualnego wydania źródeł. Nie każda pozycja ma opis, ocenę
-lub okładkę, a część opisów jest po angielsku.
-
-Import wykonujesz raz dla danej bazy, a później ewentualnie przy aktualizacji
-katalogu. Nie odbywa się automatycznie przy starcie strony. Pliki w
-`storage/imports` nie trafiają do repozytorium i po imporcie nie są potrzebne
-do zwykłego działania aplikacji. Konta, watchlisty i katalog są przechowywane
-w PostgreSQL, a pliki zdjęć profilowych w `storage/uploads` (baza zapisuje
-tylko ich ścieżki).
-
-Źródła, licencje, dodatkowe opcje i aktualizacje opisuje
-[dokumentacja katalogu anime](docs/anime-catalog.md).
-
-### 6. Otwórz aplikację i utwórz konto
+### 5. Otwórz aplikację
 
 | Usługa | Domyślny adres | Zastosowanie |
 | --- | --- | --- |
@@ -213,10 +224,8 @@ Zaloguj się [kontem demonstracyjnym](#konta-demonstracyjne) albo wejdź
 w **Zarejestruj się** i utwórz własne konto. Następnie otwórz **Odkrywaj**,
 wybierz anime i dodaj je do watchlisty. W **Ulubionych** możesz zmienić status
 i postęp oglądania, a w **Profilu** ustawić dane i zdjęcie. Katalog można
-przeglądać również bez logowania.
-
-Mailpit przechwytuje pocztę lokalnie — wiadomość powitalna będzie widoczna
-w jego panelu, zamiast na zewnętrznej skrzynce e-mail.
+przeglądać również bez logowania. Pełny katalog wymaga
+[importu](#pełny-katalog-anime).
 
 Jeżeli chcesz obejrzeć bazę w pgAdmin, zaloguj się wartościami
 `PGADMIN_DEFAULT_EMAIL` i `PGADMIN_DEFAULT_PASSWORD` z własnego `.env`.
@@ -225,12 +234,85 @@ nazwą bazy, użytkownikiem i hasłem z `POSTGRES_DB`, `POSTGRES_USER`
 i `POSTGRES_PASSWORD`. Program zainstalowany bezpośrednio na Windows łączy
 się natomiast przez `localhost:5433` przy domyślnej konfiguracji.
 
-## Konta demonstracyjne
+### Kolejne uruchomienia i zatrzymanie
+
+Uruchom Docker Desktop, otwórz CMD w katalogu projektu i włącz istniejące
+kontenery:
+
+```cmd
+docker compose start db php server mailpit cron pgadmin-wdpai
+```
+
+Aby zatrzymać środowisko:
+
+```cmd
+docker compose stop
+```
+
+Nie trzeba ponownie pobierać katalogu ani wykonywać importu. Do zwykłego
+restartu możesz też użyć `docker compose restart`.
+
+**Baza zapisuje dane w nazwanym wolumenie `pg-data`.** Jego nazwa w Dockerze
+zależy od nazwy projektu Compose, np. `my-app_pg-data`. Do codziennej pracy
+używaj `stop` i `start`. Zwykłe `docker compose down` i ponowne `up` również
+zachowują bazę, jeśli używasz tej samej nazwy projektu.
+
+Zdjęcia profilowe leżą w katalogu projektu, w `storage/uploads` (ignorowanym
+przez Git), więc kopia zapasowa obejmuje bazę i ten katalog.
+
+`docker compose down -v` usuwa wolumen i dane bazy. Polecenie
+`docker volume prune -a` może usunąć nieużywany nazwany wolumen.
+Przed usuwaniem wolumenów wykonaj kopię zapasową.
+
+Jeśli aktualizujesz starszą instalację z anonimowym wolumenem, najpierw
+wykonaj kopię starej bazy i przenieś ją do nazwanego wolumenu. Samo podłączenie
+pustego `pg-data` nie przenosi kont, watchlist ani katalogu. Szczegóły są w
+[opisie przechowywania danych](docs/postgresql-environment.md#przechowywanie-danych).
+
+### Najczęstsze problemy
+
+| Problem | Co sprawdzić |
+| --- | --- |
+| Nie znaleziono `docker` lub `node` | Dokończ instalację narzędzia i otwórz nowe okno CMD. |
+| Docker nie może połączyć się z silnikiem | Uruchom Docker Desktop i zaczekaj na jego gotowość; projekt wymaga kontenerów Linux. |
+| Brak `vendor/autoload.php` | Kontener `php` instaluje go przy starcie; sprawdź `docker compose logs php` i uruchom go ponownie poleceniem `docker compose restart php`. |
+| Katalog pokazuje tylko 6 anime | Na nowej instalacji wykonaj [import katalogu](#pełny-katalog-anime). Jeśli katalog był już zaimportowany, najpierw sprawdź podłączenie właściwego wolumenu i odzyskaj poprzednią bazę; sam import nie przywróci kont ani watchlist. |
+| Brak `manifest.json` | Najpierw zakończ pobieranie poleceniem Node.js; sprawdź dostęp do GitHuba i Hugging Face. |
+| Port jest zajęty | Zmień odpowiedni port w `.env`: `APP_PORT`, `POSTGRES_PORT`, `PGADMIN_PORT` lub `MAILPIT_PORT`, a potem ponów polecenie `up` z kroku 4. Adres w przeglądarce musi używać nowego portu. |
+| Brakuje tabel w istniejącej bazie | Skrypty inicjalizacyjne działają tylko na pustej bazie. Zastosuj brakujące migracje według [instrukcji bazy](docs/authentication.md#przygotowanie-bazy). |
+
+Logi i kontrolę połączenia z bazą sprawdzisz poleceniami:
+
+```cmd
+docker compose logs --tail=50 server php db
+docker compose exec php php scripts/check-postgres.php
+```
+
+## Zmienne środowiskowe
+
+Konfiguracja zależna od środowiska pochodzi z pliku `.env` (szablon:
+[.env.example](.env.example)). Docker Compose przekazuje ją do kontenerów,
+a PHP odczytuje ją w [config.php](config.php) funkcją `getenv`. W kodzie nie
+ma haseł ani kluczy.
+
+| Zmienna | Domyślnie | Znaczenie |
+| --- | --- | --- |
+| `APP_PORT`, `APP_HTTPS_PORT` | `8080`, `8443` | Porty aplikacji na komputerze; HTTP przekierowuje na HTTPS. |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | — | Baza i jej konto; PHP łączy się z usługą `db` po nazwie. |
+| `POSTGRES_PORT` | `5433` | Port bazy na komputerze (np. dla pgAdmin zainstalowanego w Windows). |
+| `PGADMIN_DEFAULT_EMAIL`, `PGADMIN_DEFAULT_PASSWORD`, `PGADMIN_PORT`, `PGADMIN_CONTAINER_NAME` | `5050` | Logowanie i port pgAdmin. |
+| `MAILPIT_PORT` | `8025` | Panel Mailpit. |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_FROM`, `MAIL_FROM_NAME` | `mailpit`, `1025` | Serwer SMTP i nadawca wiadomości aplikacji. |
+| `OLLAMA_URL`, `OLLAMA_CHAT_MODEL` | `http://ollama:11434`, `qwen3:4b` | Usługa i model czatu `/chat`. |
+
+## Import bazy i dane demonstracyjne
+
+### Konta demonstracyjne
 
 Nowa baza zawiera cztery konta z migracji
 [33-demo-data.sql](database/33-demo-data.sql). Służą do lokalnego
-uruchomienia i prezentacji; na publicznym wdrożeniu zmień ich hasła
-albo je usuń.
+uruchomienia i prezentacji; na publicznym wdrożeniu należałoby zmienić ich
+hasła albo je usunąć.
 
 | Rola | E-mail | Hasło | Co pokazać |
 | --- | --- | --- | --- |
@@ -247,7 +329,37 @@ i nie zmienia istniejących kont.
 docker compose exec -T db sh -c "psql -v ON_ERROR_STOP=1 -U $POSTGRES_USER -d $POSTGRES_DB -f /docker-entrypoint-initdb.d/33-demo-data.sql"
 ```
 
-## Eksport i import bazy
+### Pełny katalog anime
+
+**Po samym uruchomieniu aplikacji dostępnych jest tylko 6 anime.
+Pełny katalog, około 38 tysięcy pozycji, wymaga poniższego importu.**
+
+```cmd
+node scripts/download-anime.cjs --all
+docker compose exec php php scripts/import-anime.php --all
+```
+
+Pierwsze polecenie pobiera Anime Offline Database i dodatkowe metadane
+z Hugging Face. Samodzielnie tworzy `storage/imports/anime-full`, pliki
+źródłowe i `manifest.json`. Poczekaj na komunikat o zapisaniu manifestu,
+a następnie wykonaj drugie polecenie, które zapisuje katalog w PostgreSQL.
+
+Po imporcie zobaczysz komunikat z liczbą dodanych i zaktualizowanych anime
+oraz łączną liczbą pozycji. Sprawdzony zestaw danych dawał **38 379 anime**;
+liczba zależy od aktualnego wydania źródeł. Nie każda pozycja ma opis, ocenę
+lub okładkę, a część opisów jest po angielsku.
+
+Import wykonujesz raz dla danej bazy, a później ewentualnie przy aktualizacji
+katalogu. Nie odbywa się automatycznie przy starcie strony. Pliki w
+`storage/imports` nie trafiają do repozytorium i po imporcie nie są potrzebne
+do zwykłego działania aplikacji. Konta, watchlisty i katalog są przechowywane
+w PostgreSQL, a pliki zdjęć profilowych w `storage/uploads` (baza zapisuje
+tylko ich ścieżki).
+
+Źródła, licencje, dodatkowe opcje i aktualizacje opisuje
+[dokumentacja katalogu anime](docs/anime-catalog.md).
+
+### Eksport i import bazy
 
 [database/export/anivibe.sql](database/export/anivibe.sql) to zrzut
 `pg_dump` schematu, 6 początkowych anime i kont demonstracyjnych. Powstaje
@@ -312,59 +424,42 @@ set NODE_EXTRA_CA_CERTS=%cd%\docker\nginx\certs\anivibe-ca.crt
 node --test tests/auth-http.test.cjs
 ```
 
-## Kolejne uruchomienia i zatrzymanie
+Jeśli Windows przerwie test komunikatem `EPERM` lub „Access is denied” przy
+uruchamianiu `docker`, uruchom polecenie ponownie: to chwilowa blokada
+uruchamiania programów przez system, a nie błąd aplikacji.
 
-Uruchom Docker Desktop, otwórz CMD w katalogu projektu i włącz istniejące
-kontenery:
+## Zadanie CRON i wysyłka e-mail
 
-```cmd
-docker compose start db php server mailpit cron pgadmin-wdpai
-```
-
-Aby zatrzymać środowisko:
-
-```cmd
-docker compose stop
-```
-
-Nie trzeba ponownie pobierać katalogu ani wykonywać importu. Do zwykłego
-restartu możesz też użyć `docker compose restart`.
-
-**Baza zapisuje dane w nazwanym wolumenie `pg-data`.** Jego nazwa w Dockerze
-zależy od nazwy projektu Compose, np. `my-app_pg-data`. Do codziennej pracy
-używaj `stop` i `start`. Zwykłe `docker compose down` i ponowne `up` również
-zachowują bazę, jeśli używasz tej samej nazwy projektu.
-
-Zdjęcia profilowe leżą w katalogu projektu, w `storage/uploads` (ignorowanym
-przez Git), więc kopia zapasowa obejmuje bazę i ten katalog.
-
-`docker compose down -v` usuwa wolumen i dane bazy. Polecenie
-`docker volume prune -a` może usunąć nieużywany nazwany wolumen.
-Przed usuwaniem wolumenów wykonaj kopię zapasową.
-
-Jeśli aktualizujesz starszą instalację z anonimowym wolumenem, najpierw
-wykonaj kopię starej bazy i przenieś ją do nazwanego wolumenu. Samo podłączenie
-pustego `pg-data` nie przenosi kont, watchlist ani katalogu. Szczegóły są w
-[opisie przechowywania danych](docs/postgresql-environment.md#przechowywanie-danych).
-
-## Najczęstsze problemy
-
-| Problem | Co sprawdzić |
-| --- | --- |
-| Nie znaleziono `docker` lub `node` | Dokończ instalację narzędzia i otwórz nowe okno CMD. |
-| Docker nie może połączyć się z silnikiem | Uruchom Docker Desktop i zaczekaj na jego gotowość; projekt wymaga kontenerów Linux. |
-| Brak `vendor/autoload.php` | Kontener `php` instaluje go przy starcie; sprawdź `docker compose logs php` i uruchom go ponownie poleceniem `docker compose restart php`. |
-| Katalog pokazuje tylko 6 anime | Na nowej instalacji wykonaj import z kroku 5. Jeśli katalog był już zaimportowany, najpierw sprawdź podłączenie właściwego wolumenu i odzyskaj poprzednią bazę; sam import nie przywróci kont ani watchlist. |
-| Brak `manifest.json` | Najpierw zakończ pobieranie poleceniem Node.js; sprawdź dostęp do GitHuba i Hugging Face. |
-| Port jest zajęty | Zmień odpowiedni port w `.env`: `APP_PORT`, `POSTGRES_PORT`, `PGADMIN_PORT` lub `MAILPIT_PORT`, a potem ponów polecenie `up` z kroku 4. Adres w przeglądarce musi używać nowego portu. |
-| Brakuje tabel w istniejącej bazie | Skrypty inicjalizacyjne działają tylko na pustej bazie. Zastosuj brakujące migracje według [instrukcji bazy](docs/authentication.md#przygotowanie-bazy). |
-
-Logi i kontrolę połączenia z bazą sprawdzisz poleceniami:
+**CRON.** Usługa `cron` (busybox `crond` w obrazie PHP) co godzinę, w 15.
+minucie, uruchamia [scripts/cleanup.php](scripts/cleanup.php) zgodnie z
+[docker/cron/crontab](docker/cron/crontab). Zadanie usuwa przeterminowane
+próby logowania, wygasłe zmiany e-maila, stary dziennik limitów aktywności
+i pliki zdjęć bez właściciela. Blokada doradcza PostgreSQL wyklucza dwa
+uruchomienia naraz, a każde zapytanie można bezpiecznie powtórzyć. Wynik
+z liczbą usuniętych wierszy trafia do `docker compose logs cron` i do panelu
+administratora (Błędy aplikacji, moduł `maintenance`). Uruchomienie ręczne:
 
 ```cmd
-docker compose logs --tail=50 server php db
-docker compose exec php php scripts/check-postgres.php
+docker compose exec -u www-data cron php scripts/cleanup.php
 ```
+
+Szczegóły i testowanie: [docs/maintenance.md](docs/maintenance.md).
+
+**E-mail.** [MailService](src/Service/MailService.php) (interfejs
+[Mailer](src/Service/Mailer.php)) wysyła wiadomości przez SMTP: powitanie po
+rejestracji, informację o próbie rejestracji istniejącego adresu, kod
+potwierdzenia nowego adresu e-mail i wiadomość testową z panelu administratora.
+Serwer i nadawca pochodzą ze zmiennych `MAIL_*`; lokalnie pocztę przechwytuje
+Mailpit (http://localhost:8025). Błąd wysyłki jest zapisywany w logu i nie
+przerywa rejestracji. Szczegóły: [docs/welcome-email.md](docs/welcome-email.md).
+
+## Deploy
+
+Aplikacja nie jest wdrożona pod publicznym adresem: projekt działa lokalnie
+przez Docker Compose według sekcji [Uruchomienie przez Docker](#uruchomienie-przez-docker).
+Wdrożenie wymagałoby serwera z Dockerem, prawdziwego certyfikatu HTTPS,
+zewnętrznego serwera SMTP z uwierzytelnianiem oraz zmiany haseł kont
+demonstracyjnych.
 
 ## Więcej informacji
 
@@ -391,4 +486,3 @@ docker compose exec php php scripts/check-postgres.php
 - [Zadanie cykliczne (cron): czyszczenie danych](docs/maintenance.md)
 - [Panel administratora, uprawnienia i diagnostyka](docs/admin-panel.md)
 - [Środowisko PostgreSQL i przechowywanie danych](docs/postgresql-environment.md)
-
