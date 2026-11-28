@@ -13,6 +13,7 @@ własną watchlistę, śledzić postępy oglądania i korzystać z rekomendacji 
 [Zmienne środowiskowe](#zmienne-środowiskowe) ·
 [Import bazy i dane demonstracyjne](#import-bazy-i-dane-demonstracyjne) ·
 [Testy](#testy) ·
+[Security Bingo](#security-bingo) ·
 [Zadanie CRON i wysyłka e-mail](#zadanie-cron-i-wysyłka-e-mail) ·
 [Deploy](#deploy) ·
 [Więcej informacji](#więcej-informacji)
@@ -975,6 +976,46 @@ node --test tests/auth-http.test.cjs
 Jeśli Windows przerwie test komunikatem `EPERM` lub „Access is denied” przy
 uruchamianiu `docker`, uruchom polecenie ponownie: to chwilowa blokada
 uruchamiania programów przez system, a nie błąd aplikacji.
+
+## Security Bingo
+
+Wszystkie 25 pól karty „Security Bingo” są zrealizowane. Odnośniki prowadzą
+do kodu, który je spełnia; zachowanie sprawdzają testy HTTP
+(`auth-http`, `admin-protection-http`, `avatar-http` i inne).
+
+| Pole | Zabezpieczenie | Dowód |
+| --- | --- | --- |
+| A1 | SQL injection: wyłącznie zapytania przygotowane z parametrami | [UserRepository::findByEmail](src/repositories/UserRepository.php#L16), wszystkie [repozytoria](src/repositories) |
+| B1 | Ten sam komunikat „Nieprawidłowy e-mail lub hasło” i ten sam czas odpowiedzi dla nieznanego konta | [AuthController](src/controllers/AuthController.php#L64), [verifyPassword](src/Service/AccountSecurityService.php#L45) |
+| C1 | Walidacja formatu e-mail na serwerze (`filter_var` + zakazane znaki), jedna reguła w całej aplikacji | [isEmailValid](src/Service/AccountSecurityService.php#L60) |
+| D1 | Jedna instancja połączenia na żądanie i wstrzykiwanie repozytoriów (DI) | [ControllerFactory](src/ControllerFactory.php#L89) |
+| E1 | Logowanie i rejestracja tylko przez HTTPS: HTTP przekierowuje 301 na HTTPS | [nginx.conf](docker/nginx/nginx.conf#L8) |
+| A2 | Login i rejestracja: GET tylko renderuje widok, dane przyjmuje POST; atrybut `#[AllowedMethods]`, inne metody → 405 | [AuthController](src/controllers/AuthController.php#L29), [Routing::actionAllows](src/Routing.php#L139) |
+| B2 | Token CSRF w formularzu logowania, porównanie `hash_equals` | [login.html.php](public/views/login.html.php#L83), [AuthController](src/controllers/AuthController.php#L42), [isCsrfTokenValid](src/controllers/AppController.php#L132) |
+| C2 | Token CSRF w formularzu rejestracji | [register.html.php](public/views/register.html.php#L27) |
+| D2 | Limity długości: nazwa 120 znaków, e-mail 255, hasło 72 bajty, żądanie 11 MB | [AuthController](src/controllers/AuthController.php#L124), [hasło](src/Service/AccountSecurityService.php#L13), [nginx.conf](docker/nginx/nginx.conf#L14) |
+| E2 | Hasła jako hash bcrypt (`password_hash`) | [AuthController](src/controllers/AuthController.php#L141) |
+| A3 | Hasła nigdy w logach: logger przepuszcza tylko pola z listy | [ApplicationLogger::safeContext](src/Service/ApplicationLogger.php#L171) |
+| B3 | Regeneracja ID sesji po zalogowaniu (`session_regenerate_id(true)`) | [AuthController](src/controllers/AuthController.php#L67) |
+| C3 | Ciasteczko sesji z flagą HttpOnly | [index.php](public/index.php#L52) |
+| D3 | Ciasteczko sesji z flagą Secure | [index.php](public/index.php#L52) |
+| E3 | Ciasteczko sesji z SameSite=Lax | [index.php](public/index.php#L52) |
+| A4 | Limit prób logowania: 5 na konto z adresu IP i 100 na adres IP w 15 minut, odpowiedź 429 | [LoginThrottle](src/Service/LoginThrottle.php#L12), [AuthController](src/controllers/AuthController.php#L51) |
+| B4 | Złożoność hasła: co najmniej 8 znaków, litera i cyfra, nie adres e-mail; także w przeglądarce | [isPasswordStrong](src/Service/AccountSecurityService.php#L21), [password-form.js](public/js/password-form.js#L16) |
+| C4 | Sprawdzenie istniejącego e-maila bez ujawniania: ta sama odpowiedź, właściciel dostaje powiadomienie | [AuthController](src/controllers/AuthController.php#L159) |
+| D4 | Escapowanie danych w widokach (`htmlspecialchars` przez `$escape`) | [header.html.php](public/views/partials/header.html.php#L3) |
+| E4 | Brak stack trace dla użytkownika: `display_errors=0`, strona 500 z identyfikatorem błędu | [index.php](public/index.php#L39), [Dockerfile](docker/php/Dockerfile#L39), [index.php](public/index.php#L229) |
+| A5 | Sensowne kody HTTP: 400, 401, 403, 404, 405, 409, 422, 429, 500 | [401](src/controllers/AuthController.php#L63), [405](public/index.php#L216), [400](src/controllers/AnimeController.php#L42) |
+| B5 | Hasło nie trafia do widoków; test sprawdza, że nigdy nie wraca w HTML | [AuthController](src/controllers/AuthController.php#L93), [auth-http.test.cjs](tests/auth-http.test.cjs#L45) |
+| C5 | Z bazy tylko potrzebne kolumny użytkownika, bez `SELECT *` | [UserRepository::findByEmail](src/repositories/UserRepository.php#L16) |
+| D5 | Wylogowanie tylko przez POST z CSRF: czyszczenie sesji, wygaszenie ciasteczka, `session_destroy` | [AuthController::logout](src/controllers/AuthController.php#L184) |
+| E5 | Audyt nieudanych logowań bez haseł: skróty SHA-256 konta i adresu IP w logu aplikacji | [auditSignIn](src/controllers/AuthController.php#L235) |
+| + | Bezpieczny upload: rozmiar do 4 MB, rozszerzenie, prawdziwy typ MIME, ponowne zapisanie jako PNG, losowa nazwa, katalog poza `public` | [AvatarService](src/Service/AvatarService.php#L51), [AvatarStorage::save](src/Service/AvatarStorage.php#L30) |
+
+Dodatkowo: autoryzacja wszystkich operacji po stronie serwera (role sprawdzane
+w bazie przy każdym żądaniu, np. [AdminController](src/controllers/AdminController.php#L177)),
+CSRF we wszystkich formularzach POST oraz limity częstotliwości komentarzy,
+wiadomości i zgłoszeń.
 
 ## Zadanie CRON i wysyłka e-mail
 
