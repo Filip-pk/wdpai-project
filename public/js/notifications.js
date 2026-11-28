@@ -37,7 +37,7 @@
         links.forEach(function (link) {
             link.setAttribute('aria-label', translate(
                 'js.notifications.messages_unread',
-                'Wiadomości. Nieprzeczytane: {count}',
+                'Wiadomości: {count} (nieprzeczytane)',
                 { count },
             ));
         });
@@ -62,7 +62,7 @@
         replyLinks.forEach(function (link) {
             link.setAttribute('aria-label', translate(
                 'js.notifications.replies_unread',
-                'Powiadomienia. Nieprzeczytane: {count}',
+                'Powiadomienia: {count} (nieprzeczytane)',
                 { count: value },
             ));
         });

@@ -135,8 +135,8 @@
                         <?php foreach ($collectionAnimes as $collectionAnimeId => $collectionAnime): ?>
                             <li>
                                 <article class="collection-anime-card" data-collection-anime-id="<?= $escape($collectionAnimeId) ?>">
-                                    <a class="anime-cover collection-anime-cover" href="/anime/<?= $escape($collectionAnimeId) ?>" aria-label="<?= $escape($t('view.catalog.details_label', ['title' => $collectionAnime['title']])) ?>">
-                                        <span class="anime-cover-placeholder" aria-hidden="true"><span>✦</span><span><?= $escape($t('view.catalog.no_cover')) ?></span></span>
+                                    <a class="anime-cover collection-anime-cover" href="/anime/<?= $escape($collectionAnimeId) ?>" tabindex="-1" aria-hidden="true">
+                                        <span class="anime-cover-placeholder"><span>✦</span><span><?= $escape($t('view.catalog.no_cover')) ?></span></span>
                                         <?php if (!empty($collectionAnime['coverUrl'])): ?>
                                             <img data-anime-cover src="<?= $escape($collectionAnime['coverUrl']) ?>" alt="" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
                                         <?php endif; ?>
