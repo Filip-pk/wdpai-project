@@ -8,6 +8,7 @@ własną watchlistę, śledzić postępy oglądania i korzystać z rekomendacji 
 [Opis i funkcje](#opis-problemu-i-główne-funkcje) ·
 [Architektura](#architektura) ·
 [ERD](#diagram-erd-bazy-danych) ·
+[Routing](#routing--endpointy) ·
 [Uruchomienie przez Docker](#uruchomienie-przez-docker) ·
 [Zmienne środowiskowe](#zmienne-środowiskowe) ·
 [Import bazy i dane demonstracyjne](#import-bazy-i-dane-demonstracyjne) ·
@@ -521,6 +522,132 @@ samo konto.
   [Transaction::run](src/repositories/Transaction.php) (np. zmiana roli razem
   z wpisem historii, rozpoczęcie rozmowy z pierwszą wiadomością). Blokady
   doradcze PostgreSQL szeregują bany, import katalogu i zadanie czyszczące.
+
+## Routing / endpointy
+
+Trasy są zarejestrowane w [public/index.php](public/index.php) wywołaniami
+`$routing->get()` i `$routing->post()`. [Routing](src/Routing.php) zamienia
+każdy wzorzec na wyrażenie regularne: zwykłe fragmenty muszą pasować
+dosłownie, a fragment w klamrach, np. `{id}`, staje się nazwaną grupą
+przyjmującą tylko cyfry. Dopasowana wartość trafia do akcji kontrolera jako
+`int`. Akcja może też zawęzić metody atrybutem `#[AllowedMethods]`.
+
+| Przypadek | Przykład | Odpowiedź |
+| --- | --- | --- |
+| Trasa statyczna | `GET /anime/ranking` | 200 |
+| Parametr ścieżki z walidacją | `GET /anime/42` | 200, gdy anime istnieje |
+| Niepoprawny identyfikator | `GET /anime/abc` | 404 (wzorzec przyjmuje tylko cyfry) |
+| Nieistniejący identyfikator | `GET /anime/999999999` | 404 (kontroler nie znajduje rekordu) |
+| Parametry zapytania | `GET /anime?q=naruto&genre=1&sort=score_desc&page=2` | 200, filtrowanie i paginacja |
+| Błędny parametr zapytania | `GET /anime?page=abc`, `GET /anime?year_min=1800` | 400 z komunikatem przy formularzu |
+| Niedozwolona metoda | `GET /logout` | 405 z nagłówkiem `Allow: POST` |
+| Brak uprawnień | `GET /admin` jako zwykły użytkownik | 403 |
+| Brak zalogowania | `GET /profile` | 303 na `/login` |
+
+Parametry zapytania katalogu: `q`, `genre`, `type`, `episodes_min`,
+`episodes_max`, `score_min`, `score_max`, `year_min`, `year_max`, `sort`
+i `page`; rankingu: `mode`, `genre`, `year`, `min_votes` i `page`.
+
+**Endpointy dla Fetch API (JSON):** `GET /notifications` (liczniki
+nieprzeczytanych, odświeżane w tle), `POST /messages/{id}/read`,
+`POST /profile/theme` (zapis motywu), `GET /guess/suggestions?q=`
+(podpowiedzi tytułów) i `GET /profile/showcase/anime?q=` (wyszukiwarka
+gablotki). Odpowiadają kodem HTTP adekwatnym do wyniku (np. 401, 403, 422).
+
+<details>
+<summary>Wszystkie trasy (99)</summary>
+
+| Metoda | Ścieżka | Kontroler::akcja |
+| --- | --- | --- |
+| GET | `/` | Default::index |
+| POST | `/language` | Language::save |
+| GET, POST | `/login` | Auth::login |
+| GET, POST | `/register` | Auth::register |
+| POST | `/logout` | Auth::logout |
+| GET | `/dashboard` | Dashboard::index |
+| GET, POST | `/quiz` | Quiz::index |
+| GET | `/quiz/ranking` | Quiz::ranking |
+| GET | `/achievements` | Achievement::index |
+| GET | `/guess` | AnimeClue::index |
+| GET | `/guess/suggestions` | AnimeClue::suggestions |
+| GET | `/guess/ranking` | AnimeClue::ranking |
+| POST | `/guess/reveal` | AnimeClue::reveal |
+| POST | `/guess/answer` | AnimeClue::answer |
+| POST | `/guess/skip` | AnimeClue::skip |
+| GET | `/ranking` | Ranking::index |
+| GET | `/users/{id}` | Profile::show |
+| GET | `/anime` | Anime::index |
+| GET | `/anime/ranking` | AnimeRanking::index |
+| GET | `/anime/{id}` | Anime::show |
+| POST | `/anime/{id}/comments` | Anime::createComment |
+| GET | `/anime/{id}/comments/{commentId}` | Anime::showCommentThread |
+| POST | `/anime/{id}/comments/{commentId}/replies` | Anime::replyComment |
+| POST | `/anime/{id}/comments/{commentId}/reaction` | CommentReaction::react |
+| POST | `/anime/{id}/comments/{commentId}/edit` | Anime::updateComment |
+| POST | `/anime/{id}/comments/{commentId}/delete` | Anime::deleteComment |
+| POST | `/anime/{id}/rating` | Anime::saveRating |
+| POST | `/anime/{id}/rating/remove` | Anime::removeRating |
+| POST | `/anime/{id}/collections` | Anime::addToCollections |
+| POST | `/anime/{id}/collections/create` | Anime::createCollection |
+| GET | `/chat` | Chat::index |
+| POST | `/chat` | Chat::submit |
+| GET | `/messages` | Message::index |
+| GET | `/messages/blocked` | Community::blocked |
+| GET, POST | `/messages/new/{id}` | Message::compose |
+| GET, POST | `/messages/{id}` | Message::show |
+| POST | `/messages/{id}/read` | Community::read |
+| GET | `/notifications` | Community::notifications |
+| GET | `/notifications/comments` | ReplyNotification::index |
+| POST | `/notifications/comments/{id}/read` | ReplyNotification::read |
+| POST | `/notifications/comments/read-all` | ReplyNotification::readAll |
+| POST | `/users/{id}/block` | Community::block |
+| POST | `/users/{id}/unblock` | Community::unblock |
+| GET, POST | `/reports/comment/{id}` | Community::reportComment |
+| GET, POST | `/reports/message/{id}` | Community::reportMessage |
+| GET | `/moderation` | Moderation::index |
+| POST | `/moderation/reports/{id}/resolve` | Moderation::resolve |
+| POST | `/moderation/reports/{id}/dismiss` | Moderation::dismissReport |
+| POST | `/moderation/comments/{id}/remove` | Moderation::removeComment |
+| POST | `/moderation/comments/{id}/warn` | Moderation::warnComment |
+| POST | `/moderation/users/{id}/ban` | Moderation::banUser |
+| POST | `/moderation/bans/{id}/revoke` | Moderation::revokeBan |
+| GET | `/account/banned` | Moderation::banned |
+| GET | `/account/notices` | Moderation::notices |
+| POST | `/account/notices/{id}/read` | Moderation::readNotice |
+| GET, POST | `/profile` | Profile::index |
+| GET, POST | `/profile/showcase` | ProfileShowcase::index |
+| GET | `/profile/showcase/anime` | ProfileShowcase::anime |
+| GET, POST | `/settings` | Settings::index |
+| POST | `/settings/accessibility` | Settings::accessibility |
+| POST | `/settings/password` | SecuritySettings::changePassword |
+| POST | `/settings/email` | SecuritySettings::requestEmailChange |
+| GET, POST | `/settings/email/confirm` | SecuritySettings::confirmEmail |
+| POST | `/settings/privacy` | PrivacySettings::save |
+| POST | `/settings/appearance/reset` | Settings::resetAppearance |
+| POST | `/profile/avatar` | Profile::uploadAvatar |
+| GET | `/profile/import` | MalImport::index |
+| POST | `/profile/import/preview` | MalImport::preview |
+| POST | `/profile/import/confirm` | MalImport::confirm |
+| POST | `/profile/import/cancel` | MalImport::cancel |
+| GET | `/profile/collections` | Collection::index |
+| POST | `/profile/collections` | Collection::create |
+| GET | `/profile/collections/{id}` | Collection::show |
+| POST | `/profile/collections/{id}` | Collection::update |
+| POST | `/profile/collections/{id}/remove` | Collection::removeAnime |
+| GET | `/avatars/{id}` | Profile::avatar |
+| POST | `/profile/theme` | Profile::theme |
+| GET | `/watchlist` | Profile::watchlist |
+| POST | `/watchlist` | Profile::saveWatchlist |
+| POST | `/watchlist/remove` | Profile::removeWatchlist |
+| GET | `/admin` | Admin::index |
+| POST | `/admin/diagnostics` | Admin::checkDiagnostics |
+| POST | `/admin/mail-test` | Admin::testMail |
+| POST | `/admin/users/{id}/moderator` | Admin::changeModerator |
+| POST | `/admin/reports/{id}/dismiss` | Admin::dismissMessageReport |
+| POST | `/admin/reports/{id}/hide` | Admin::hideReportedMessage |
+| GET | `/projects` | Project::index |
+| GET | `/projects/{id}` | Project::show |
+</details>
 
 ## Uruchomienie przez Docker
 
