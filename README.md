@@ -6,6 +6,7 @@ własną watchlistę, śledzić postępy oglądania i korzystać z rekomendacji 
 **Spis treści:**
 [Autorzy](#autorzy-i-zakres-odpowiedzialności) ·
 [Opis i funkcje](#opis-problemu-i-główne-funkcje) ·
+[Zrzuty ekranu](#zrzuty-ekranu) ·
 [Architektura](#architektura) ·
 [ERD](#diagram-erd-bazy-danych) ·
 [Routing](#routing--endpointy) ·
@@ -104,6 +105,21 @@ z importowanych ocen.
 PHP 8.3, Composer, PostgreSQL 16, HTML, CSS, JavaScript, Nginx, Docker Compose i Ollama.
 Node.js służy do pobrania danych katalogu i uruchamiania testów. pgAdmin
 i Mailpit ułatwiają lokalną pracę z bazą i pocztą.
+
+## Zrzuty ekranu
+
+Pięć głównych widoków w wersji na komputer (1440 × 900) i na telefon
+(390 × 844), w ciemnym motywie, z danymi demonstracyjnymi. Strona startowa
+jest widokiem gościa, katalog, anime i watchlista widokami konta `user`,
+a panel konta `admin`. Kliknij obraz, aby otworzyć pełny rozmiar.
+
+| Widok | Komputer | Telefon |
+| --- | --- | --- |
+| Strona startowa | <img src="docs/screenshots/desktop-1-start.png" alt="Strona startowa na komputerze" width="420"> | <img src="docs/screenshots/mobile-1-start.png" alt="Strona startowa na telefonie" width="150"> |
+| Katalog z wyszukiwarką | <img src="docs/screenshots/desktop-2-katalog.png" alt="Katalog anime na komputerze" width="420"> | <img src="docs/screenshots/mobile-2-katalog.png" alt="Katalog anime na telefonie" width="150"> |
+| Szczegóły anime | <img src="docs/screenshots/desktop-3-anime.png" alt="Szczegóły anime Death Note na komputerze" width="420"> | <img src="docs/screenshots/mobile-3-anime.png" alt="Szczegóły anime Death Note na telefonie" width="150"> |
+| Watchlista i poziom | <img src="docs/screenshots/desktop-4-watchlista.png" alt="Watchlista na komputerze" width="420"> | <img src="docs/screenshots/mobile-4-watchlista.png" alt="Watchlista na telefonie" width="150"> |
+| Panel administratora | <img src="docs/screenshots/desktop-5-panel-admina.png" alt="Panel administratora na komputerze" width="420"> | <img src="docs/screenshots/mobile-5-panel-admina.png" alt="Panel administratora na telefonie" width="150"> |
 
 ## Architektura
 
