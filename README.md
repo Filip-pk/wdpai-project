@@ -6,6 +6,7 @@ własną watchlistę, śledzić postępy oglądania i korzystać z rekomendacji 
 **Spis treści:**
 [Autorzy](#autorzy-i-zakres-odpowiedzialności) ·
 [Opis i funkcje](#opis-problemu-i-główne-funkcje) ·
+[Architektura](#architektura) ·
 [Uruchomienie przez Docker](#uruchomienie-przez-docker) ·
 [Zmienne środowiskowe](#zmienne-środowiskowe) ·
 [Import bazy i dane demonstracyjne](#import-bazy-i-dane-demonstracyjne) ·
@@ -100,6 +101,69 @@ z importowanych ocen.
 PHP 8.3, Composer, PostgreSQL 16, HTML, CSS, JavaScript, Nginx, Docker Compose i Ollama.
 Node.js służy do pobrania danych katalogu i uruchamiania testów. pgAdmin
 i Mailpit ułatwiają lokalną pracę z bazą i pocztą.
+
+## Architektura
+
+AniVibe to aplikacja w PHP bez frameworka, zbudowana w układzie MVC
+z warstwą serwisów i repozytoriów. Każde żądanie przechodzi tę samą drogę:
+
+```mermaid
+flowchart LR
+    Browser["Przeglądarka<br>HTML, CSS, JS, Fetch"] -->|HTTPS| Nginx["Nginx<br>usługa server"]
+    Nginx -->|FastCGI| Index["public/index.php<br>sesja, obsługa błędów, kontrola bana"]
+    Index --> Router["Routing<br>metoda HTTP i wzorzec adresu"]
+    Router --> Factory["ControllerFactory"]
+    Factory --> Controller["Kontrolery<br>src/controllers"]
+    Controller --> Service["Serwisy<br>src/Service"]
+    Controller --> Repository["Repozytoria<br>src/repositories"]
+    Service --> Repository
+    Repository -->|"PDO, zapytania z parametrami"| DB[("PostgreSQL")]
+    Controller --> View["Widoki<br>public/views"]
+    Service --> Mail["Mailer → SMTP / Mailpit"]
+    Service --> Chat["ChatModel → Ollama"]
+    Cron["Usługa cron"] --> Cleanup["scripts/cleanup.php"]
+    Cleanup --> Service
+```
+
+| Warstwa | Katalog | Odpowiedzialność |
+| --- | --- | --- |
+| Punkt wejścia | [public/index.php](public/index.php) | Ustawienia sesji i błędów, rejestracja tras, kontrola blokady konta, odpowiedzi 404/405/500. |
+| Router | [src/Routing.php](src/Routing.php) | Dopasowanie metody HTTP i wzorca adresu, walidacja `{id}` jako liczby, atrybut `#[AllowedMethods]`. |
+| Fabryka | [src/ControllerFactory.php](src/ControllerFactory.php) | Tworzenie kontrolera i jego zależności; jedno połączenie z bazą na żądanie, otwierane dopiero przy pierwszym użyciu. |
+| Kontrolery | [src/controllers](src/controllers) | Uprawnienia, CSRF, odczyt formularza, wybór kodu HTTP i widoku. |
+| Serwisy | [src/Service](src/Service) | Logika aplikacji: hasła, limity, EXP, rekomendacje, upload, poczta, czat. |
+| Repozytoria | [src/repositories](src/repositories) | Cały SQL, zawsze z parametrami; transakcje przez wspólną klasę `Transaction`. |
+| Modele | [src/models](src/models) | Obiekty kryteriów wyszukiwania i paginacja. |
+| Widoki | [public/views](public/views) | HTML z danymi zabezpieczonymi przez `$escape()`; wspólny nagłówek, nawigacja i stopka w `partials`. |
+
+**Kierunek zależności** jest jednostronny: kontrolery korzystają z serwisów
+i repozytoriów, serwisy z repozytoriów, a repozytoria tylko z PDO. Widoki
+dostają gotowe dane i nie wykonują zapytań. Usługi zewnętrzne są ukryte za
+interfejsami [Mailer](src/Service/Mailer.php) i
+[ChatModel](src/Service/ChatModel.php), więc można je podmienić bez zmian
+w kontrolerach.
+
+### Przepływ przykładowego żądania: ocena anime
+
+1. Formularz w [anime-details.html.php](public/views/anime-details.html.php#L98)
+   wysyła `POST /anime/{id}/rating` z oceną i tokenem CSRF.
+2. Nginx przekazuje żądanie do PHP-FPM. [index.php](public/index.php#L180)
+   otwiera transakcję żądania i sprawdza, czy konto nie jest zablokowane
+   ([AccountAccessGuard](src/Service/AccountAccessGuard.php#L16)).
+3. [Routing::dispatch](src/Routing.php#L71) dopasowuje trasę zarejestrowaną
+   w [index.php](public/index.php#L101); fragment `{id}` przyjmuje tylko cyfry
+   ([wzorzec](src/Routing.php#L60)), więc `/anime/abc/rating` kończy się 404.
+4. [ControllerFactory](src/ControllerFactory.php#L130) tworzy `AnimeController`
+   z repozytoriami przekazanymi jako leniwe zależności.
+5. [AnimeController::changeRating](src/controllers/AnimeController.php#L429)
+   wymaga zalogowania, sprawdza token CSRF (403), istnienie anime i zakres
+   oceny 1–10 (422 z komunikatem w formularzu).
+6. [RatingRepository::saveForUser](src/repositories/RatingRepository.php#L96)
+   zapisuje ocenę zapytaniem `INSERT … ON CONFLICT … DO UPDATE` z parametrami.
+7. [AppController::redirect](src/controllers/AppController.php#L111) zatwierdza
+   transakcję żądania i odpowiada przekierowaniem 303 na stronę anime (inne
+   odpowiedzi zatwierdza [index.php](public/index.php#L224)). Kolejne żądanie
+   `GET` wyświetla nową średnią społeczności.
 
 ## Uruchomienie przez Docker
 
