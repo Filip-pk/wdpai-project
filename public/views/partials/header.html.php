@@ -226,6 +226,15 @@ $isRedesignPage = $isRedesignPage || $isSettingsPage || $isShowcasePage || $isAd
     <?php if ($isLoggedIn): ?>
         <link rel="stylesheet" href="<?= $assetUrl('/css/preferences.css') ?>">
     <?php endif; ?>
+    <?php /* Page assets chosen by the controller, e.g. 'scripts' => ['/js/users.js']. */ ?>
+    <?php if (!$isErrorPage): ?>
+        <?php foreach ($stylesheets ?? [] as $stylesheet): ?>
+            <link rel="stylesheet" href="<?= $assetUrl($stylesheet) ?>">
+        <?php endforeach; ?>
+        <?php foreach ($scripts ?? [] as $script): ?>
+            <script src="<?= $assetUrl($script) ?>" defer></script>
+        <?php endforeach; ?>
+    <?php endif; ?>
 </head>
 <body class="<?= $isWelcome ? 'page-welcome' : 'page-standard' ?><?= $isWorkspace ? ' page-workspace' : ' page-public' ?><?= $isRedesignPage ? ' page-redesign' : '' ?><?= $isAuthPage ? ' page-auth' : '' ?><?= $isDiscoveryPage ? ' page-discovery' : '' ?><?= $isLibraryPage ? ' page-library' : '' ?><?= $isErrorPage ? ' page-error' : '' ?><?= $isCommunityPage ? ' page-community' : '' ?><?= $isAiPage ? ' page-ai' : '' ?><?= $isProjectsPage ? ' page-projects' : '' ?><?= $isImportPage ? ' page-import' : '' ?><?= $isModerationPage ? ' page-moderation' : '' ?>">
     <a href="#main-content" class="skip-link">

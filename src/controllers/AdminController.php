@@ -71,6 +71,19 @@ final class AdminController extends AppController
         ]);
     }
 
+    /** Shell of the user panel; public/js/users.js loads the accounts from /api/users. */
+    public function usersPanel(): void
+    {
+        if ($this->authorizedUser() === null) {
+            return;
+        }
+        $this->render('admin-users', [
+            'pageTitle' => Translator::current()->translate('admin.users_panel.title'),
+            'stylesheets' => ['/css/users.css'],
+            'scripts' => ['/js/users.js'],
+        ]);
+    }
+
     public function checkDiagnostics(): void
     {
         $user = $this->authorizedUser();

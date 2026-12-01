@@ -71,6 +71,41 @@ własnych komentarzy, a zwykłe reakcje i odpowiedzi na jego wpisy pozostają
 dostępne. Rola admina nadal nie daje wglądu w cudze prywatne rozmowy;
 widzi wyłącznie kopie wiadomości, które odbiorca sam zgłosił (niżej).
 
+## Zarządzanie kontami przez Fetch API
+
+Strona `/admin/users` (link „Otwórz zarządzanie kontami” w zakładce
+„Użytkownicy i role”) to pusty szkielet. Listę kont buduje skrypt
+`public/js/users.js`, dołączany przez `defer` tylko na tej stronie. Pobiera
+dane przez `fetch()` i tworzy elementy metodami DOM (`textContent`), więc
+nazwa konta nigdy nie jest interpretowana jako HTML.
+
+| Metoda i endpoint | Działanie | Odpowiedzi |
+| --- | --- | --- |
+| `GET /api/users?page=N` | strona listy kont (20 na stronę, najnowsze pierwsze) | `200` JSON, `401`, `403` |
+| `DELETE /api/users/{id}` | usuwa zwykłe konto | `204` bez treści, `401`, `403`, `404`, `422` |
+
+Odpowiedź listy zawiera wyłącznie `id`, `name`, `email`, `role`
+(`admin`/`moderator`/`user`), `bannedUntil` (koniec aktywnego bana w ISO 8601
+lub `null`) i `canDelete`, bez hasła i jego skrótu. Błędy mają postać
+`{"error": "…"}` w języku konta.
+
+- Rola administratora jest sprawdzana w bazie przy każdym wywołaniu API,
+  nie tylko przez ukrycie przycisku.
+- `DELETE` wymaga nagłówka `X-CSRF-Token` z tokenem sesji (z
+  `<meta name="csrf-token">`); bez niego zwraca `403`.
+- Usunąć można tylko zwykłe konto. Własne konto, administrator i moderator
+  dają `422` (moderatorowi trzeba najpierw odebrać rolę, co wymaga powodu).
+  Role są sprawdzane ponownie pod blokadą wierszy, jak przy zmianie roli.
+- Usunięcie zapisuje wpis „Usunięcie konta użytkownika” w historii operacji
+  (z migawką nazwy konta). Dane konta znikają kaskadowo, a historia moderacji
+  i administracji zostaje.
+- Wiersz znika z listy dopiero po odpowiedzi `204`. Przy błędzie API lub sieci
+  zostaje na ekranie, przycisk wraca do użytku, a region `role="status"`
+  ogłasza komunikat.
+
+Blokowanie kont nie ma osobnego endpointu: służą do tego istniejące bany
+czasowe w panelu moderacji.
+
 ## Zgłoszenia prywatnych wiadomości
 
 Odbiorca może zgłosić otrzymaną wiadomość. Moderatorzy nie mają dostępu
