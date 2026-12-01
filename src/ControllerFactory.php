@@ -30,6 +30,7 @@ use App\Controller\RankingController;
 use App\Controller\ReplyNotificationController;
 use App\Controller\SecuritySettingsController;
 use App\Controller\SettingsController;
+use App\Controller\UserApiController;
 use App\Repository\AchievementRepository;
 use App\Repository\AdminRepository;
 use App\Repository\AnimeClueRepository;
@@ -172,6 +173,7 @@ final class ControllerFactory
                 $this->repository(SecuritySettingsRepository::class), $this->mailer()),
             SettingsController::class => new SettingsController($users, $this->repository(PreferencesRepository::class),
                 $this->repository(PrivacySettingsRepository::class)),
+            UserApiController::class => new UserApiController($this->repository(AdminRepository::class)),
             default => new $controllerClass(),
         };
     }

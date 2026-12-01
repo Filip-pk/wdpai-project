@@ -27,6 +27,7 @@ use App\Controller\RankingController;
 use App\Controller\ReplyNotificationController;
 use App\Controller\SecuritySettingsController;
 use App\Controller\SettingsController;
+use App\Controller\UserApiController;
 use App\ControllerFactory;
 use App\Repository\PreferencesRepository;
 use App\Routing;
@@ -170,6 +171,11 @@ $routing->post('/admin/mail-test', AdminController::class, 'testMail');
 $routing->post('/admin/users/{id}/moderator', AdminController::class, 'changeModerator');
 $routing->post('/admin/reports/{id}/dismiss', AdminController::class, 'dismissMessageReport');
 $routing->post('/admin/reports/{id}/hide', AdminController::class, 'hideReportedMessage');
+$routing->get('/admin/users', AdminController::class, 'usersPanel');
+
+// JSON API panelu użytkowników (public/js/users.js).
+$routing->get('/api/users', UserApiController::class, 'index');
+$routing->delete('/api/users/{id}', UserApiController::class, 'delete');
 
 // Projekty zapisane w PostgreSQL.
 $routing->get('/projects', ProjectController::class, 'index');

@@ -1,0 +1,69 @@
+/* Administrator's user panel (/admin/users), filled by public/js/users.js.
+   Cards, badges and focus rings come from admin.css; this file adds the row layout and actions. */
+
+.users-panel__pagination[hidden] {
+    display: none;
+}
+
+.users-list[aria-busy="true"] {
+    opacity: 0.6;
+}
+
+.user-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.user-row__identity {
+    display: grid;
+    flex: 1 1 14rem;
+    justify-items: start;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.user-row__actions {
+    display: flex;
+    gap: var(--space-2);
+}
+
+/* Icon button with a 44px target; the outline variant keeps contrast in both themes. */
+.users-panel .user-action {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    padding: 0;
+    border: 2px solid var(--color-danger);
+    border-radius: 50%;
+    color: var(--color-danger);
+    background: var(--color-surface);
+}
+
+.users-panel .user-action:hover {
+    color: var(--color-surface);
+    background: var(--color-danger);
+}
+
+.users-panel .user-action:disabled {
+    cursor: wait;
+    opacity: 0.55;
+}
+
+.user-action svg {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+}
+
+.users-panel__pagination button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}

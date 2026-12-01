@@ -244,6 +244,7 @@ $formatDate = static fn (string $date): string => ModerationNoticeFormatter::dat
             </ol>
         <?php elseif ($tab === 'users'): ?>
             <p class="admin-muted"><?= $escape($t('admin.users.help')) ?></p>
+            <p><a href="/admin/users"><?= $escape($t('admin.users_panel.link')) ?></a></p>
             <?php if ($userList['items'] === []): ?><p class="admin-card admin-empty"><?= $escape($t('admin.empty')) ?></p><?php endif; ?>
             <ol class="admin-list" aria-label="<?= $escape($t('admin.users')) ?>">
                 <?php foreach ($userList['items'] as $user): ?>

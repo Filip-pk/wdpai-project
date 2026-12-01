@@ -14,6 +14,10 @@ final class AdminRepository
 {
     private const PAGE_SIZE = 20;
     private const DETAIL_KEYS = ['reason', 'service', 'result', 'errorId', 'source', 'durationMs', 'reportId'];
+    public const DELETE_DONE = 'deleted';
+    public const DELETE_NOT_FOUND = 'not_found';
+    public const DELETE_PROTECTED = 'protected';
+    public const DELETE_FORBIDDEN = 'forbidden';
 
     public function __construct(private readonly PDO $database)
     {
@@ -143,6 +147,61 @@ final class AdminRepository
 
             return true;
         });
+    }
+
+    /**
+     * Deletes an ordinary account for the user API. Administrators, moderators and the actor's own
+     * account are protected; a moderator must lose the role (an audited change) before deletion.
+     * Rows owned by the account go with it (ON DELETE CASCADE), while moderation and admin history
+     * keep their name snapshots (ON DELETE SET NULL).
+     *
+     * @return 'deleted'|'not_found'|'protected'|'forbidden'
+     */
+    public function deleteUser(int $actorId, int $targetId): string
+    {
+        if ($actorId <= 0 || $targetId <= 0) {
+            return self::DELETE_NOT_FOUND;
+        }
+        if ($actorId === $targetId) {
+            return self::DELETE_PROTECTED;
+        }
+        // Reject protected accounts before waiting for the lock held by their HTTP requests.
+        // The same properties are checked again after all locks have been acquired.
+        $lookup = $this->database->prepare('SELECT is_admin, is_moderator FROM users WHERE id = :id');
+        $lookup->execute(['id' => $targetId]);
+        $row = $lookup->fetch(PDO::FETCH_ASSOC);
+        if ($row === false) {
+            return self::DELETE_NOT_FOUND;
+        }
+        if (!$this->isAdmin($actorId)) {
+            return self::DELETE_FORBIDDEN;
+        }
+        if (DatabaseValue::toBool($row['is_admin']) || DatabaseValue::toBool($row['is_moderator'])) {
+            return self::DELETE_PROTECTED;
+        }
+
+        return Transaction::run($this->database, function () use ($actorId, $targetId): string {
+            $this->accountLock($actorId, true);
+            // Waits for requests of the target account that are still running.
+            $this->accountLock($targetId, false);
+            $users = $this->lockUsers([$actorId, $targetId]);
+            $target = $users[$targetId] ?? null;
+            if ($target === null) {
+                return self::DELETE_NOT_FOUND;
+            }
+            if (!$this->isAdmin($actorId)) {
+                return self::DELETE_FORBIDDEN;
+            }
+            if (DatabaseValue::toBool($target['is_admin']) || DatabaseValue::toBool($target['is_moderator'])) {
+                return self::DELETE_PROTECTED;
+            }
+            $this->insertAudit($actorId, $users[$actorId]['name'], 'user_deleted', $targetId, $target['name'], []);
+            $statement = $this->database->prepare('DELETE FROM users WHERE id = :id');
+            $statement->bindValue(':id', $targetId, PDO::PARAM_INT);
+            $statement->execute();
+
+            return $statement->rowCount() === 1 ? self::DELETE_DONE : self::DELETE_NOT_FOUND;
+        }, static fn (string $result): bool => $result === self::DELETE_DONE);
     }
 
     /** CLI-only role change; the first administrator must be granted outside HTTP. */
