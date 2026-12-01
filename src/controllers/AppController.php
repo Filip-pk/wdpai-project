@@ -113,6 +113,29 @@ abstract class AppController
         exit;
     }
 
+    /**
+     * Ends the request with a JSON body. Like redirect(), it closes the request transaction first:
+     * a success status commits the work of the action, an error status rolls it back.
+     */
+    protected function respondJson(array $payload, int $status = 200): never
+    {
+        // Encode before committing, so a payload that cannot be serialized is still rolled back.
+        $body = json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        AccountAccessGuard::finish($status < 400);
+        http_response_code($status);
+        header('Content-Type: application/json; charset=UTF-8');
+        echo $body;
+        exit;
+    }
+
+    /** Ends a successful request that has nothing to return, such as a DELETE (204, no body). */
+    protected function respondNoContent(): never
+    {
+        AccountAccessGuard::finish();
+        http_response_code(204);
+        exit;
+    }
+
     protected function requireLogin(): void
     {
         if (!is_int($_SESSION['user_id'] ?? null) || $_SESSION['user_id'] <= 0) {
