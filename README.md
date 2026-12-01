@@ -94,7 +94,8 @@ katalogowym → rozmowy i moderacja społeczności.
 - Wiadomość powitalna po rejestracji, przechwytywana lokalnie przez Mailpit.
 - Panel administratora: diagnostyka usług, ostatnie błędy, zarządzanie
   rolą moderatora, zgłoszenia prywatnych wiadomości, podgląd braków katalogu
-  i historia operacji.
+  i historia operacji. Lista kont z usuwaniem zwykłych kont działa przez
+  Fetch API (`/admin/users`).
 - Zadanie cykliczne (cron) co godzinę usuwa przeterminowane dane bezpieczeństwa
   i nieużywane pliki zdjęć, zapisując wynik w logu.
 
@@ -569,11 +570,14 @@ i `page`; rankingu: `mode`, `genre`, `year`, `min_votes` i `page`.
 **Endpointy dla Fetch API (JSON):** `GET /notifications` (liczniki
 nieprzeczytanych, odświeżane w tle), `POST /messages/{id}/read`,
 `POST /profile/theme` (zapis motywu), `GET /guess/suggestions?q=`
-(podpowiedzi tytułów) i `GET /profile/showcase/anime?q=` (wyszukiwarka
-gablotki). Odpowiadają kodem HTTP adekwatnym do wyniku (np. 401, 403, 422).
+(podpowiedzi tytułów), `GET /profile/showcase/anime?q=` (wyszukiwarka
+gablotki) oraz `GET /api/users` i `DELETE /api/users/{id}` (lista i usuwanie
+kont w panelu administratora, opis w
+[docs/admin-panel.md](docs/admin-panel.md#zarządzanie-kontami-przez-fetch-api)).
+Odpowiadają kodem HTTP adekwatnym do wyniku (np. 204, 401, 403, 404, 422).
 
 <details>
-<summary>Wszystkie trasy (99)</summary>
+<summary>Wszystkie trasy (102)</summary>
 
 | Metoda | Ścieżka | Kontroler::akcja |
 | --- | --- | --- |
@@ -663,6 +667,9 @@ gablotki). Odpowiadają kodem HTTP adekwatnym do wyniku (np. 401, 403, 422).
 | POST | `/admin/users/{id}/moderator` | Admin::changeModerator |
 | POST | `/admin/reports/{id}/dismiss` | Admin::dismissMessageReport |
 | POST | `/admin/reports/{id}/hide` | Admin::hideReportedMessage |
+| GET | `/admin/users` | Admin::usersPanel |
+| GET | `/api/users` | UserApi::index |
+| DELETE | `/api/users/{id}` | UserApi::delete |
 | GET | `/projects` | Project::index |
 | GET | `/projects/{id}` | Project::show |
 </details>
